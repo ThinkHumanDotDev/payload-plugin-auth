@@ -1,4 +1,5 @@
 import {
+  type CollectionConfig,
   createLocalReq,
   getFieldsToSign,
   jwtSign,
@@ -63,6 +64,22 @@ export interface CreateSessionArgs {
   req?: PayloadRequest
   /** The incoming request, so hooks see its headers when there is no Payload request. */
   request?: Request
+}
+
+/**
+ * Payload rejects its own JWTs for collections with `disableLocalStrategy`, so a login would succeed
+ * and leave the browser signed out. Throws at startup unless the host issues the session itself.
+ */
+export function assertSessionsAccepted(
+  { auth, slug }: CollectionConfig,
+  hostIssuesSessions: boolean,
+): void {
+  if (typeof auth !== 'object' || !auth.disableLocalStrategy || hostIssuesSessions) return
+  throw new Error(
+    `payload-auth: collection "${slug}" sets auth.disableLocalStrategy, so Payload accepts no session for it. ` +
+      'To turn password login off, refuse it in a beforeOperation hook (see "Single sign-on only" in the README), ' +
+      'or issue your own session in onAuthenticated.',
+  )
 }
 
 const isLocked = ({ lockUntil }: RawUser): boolean =>

@@ -162,6 +162,25 @@ The callback attaches the identity to their account (refusing identities that be
 `account_in_use`) and redirects without issuing a new session. Use `listAccounts` / `unlinkAccount` from the
 core to build the settings UI; decide yourself whether the last sign-in method may be removed.
 
+### Single sign-on only
+
+To turn password login off, refuse Payload's password operations on the users collection. Single sign-on does
+not use them:
+
+```ts
+hooks: {
+  beforeOperation: [
+    ({ operation, req }) => {
+      if (['login', 'forgotPassword', 'resetPassword'].includes(operation)) throw new Forbidden(req.t)
+    },
+  ],
+},
+```
+
+Do not use `auth.disableLocalStrategy` for this: Payload then rejects its own sessions, so the plugins refuse to
+start. The exception is a host that issues its own session in `onAuthenticated` and reads it with a custom
+[auth strategy](https://payloadcms.com/docs/authentication/custom-strategies).
+
 ## OAuth / OIDC
 
 ### `oauthPlugin(options)` / `createOAuth(options)`

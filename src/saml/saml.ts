@@ -17,7 +17,7 @@ import {
   trimSlash,
 } from '../core/http.js'
 import { linkIdentity, resolveUser } from '../core/resolve-user.js'
-import { createSessionCookie } from '../core/session.js'
+import { assertSessionsAccepted, createSessionCookie } from '../core/session.js'
 import { createTransactionStore, type TransactionStore } from '../core/transaction.js'
 import type { AuthUser, ExternalIdentity, ProviderInfo, ResolvedUser } from '../core/types.js'
 
@@ -486,6 +486,7 @@ export function createSaml(options: SamlOptions): Saml {
       if (!users) throw new Error(`payload-auth: users collection "${usersSlug}" not found`)
       if (!users.auth)
         throw new Error(`payload-auth: collection "${usersSlug}" is not auth-enabled`)
+      assertSessionsAccepted(users, Boolean(options.onAuthenticated))
       const param = (req: PayloadRequest, name: string) => String(req.routeParams?.[name] ?? '')
       const asRequest = (req: PayloadRequest) => req as unknown as Request
       const endpoints: Endpoint[] = [

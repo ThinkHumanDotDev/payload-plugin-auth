@@ -78,6 +78,9 @@ export async function findUserByEmail(
   { payload, req, usersSlug }: AccountsClient,
   email: string,
 ): Promise<AuthUser | null> {
+  // `disableLocalStrategy` removes the email field unless the host adds one.
+  const fields = payload.collections[usersSlug]?.config.flattenedFields
+  if (!fields?.some((field) => field.name === 'email')) return null
   const { docs } = await payload.find({
     collection: usersSlug,
     where: { email: { equals: normalizeEmail(email) } },
