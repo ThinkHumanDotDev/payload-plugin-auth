@@ -1,3 +1,4 @@
+import { looksLikeEmail } from '../core/resolve-user.js'
 import type { SamlAttributeMap, SamlConnection, SamlProfile, SamlProfileResult } from './types.js'
 
 /** Attribute names identity providers commonly use, by identity field. */
@@ -41,9 +42,6 @@ export const DEFAULT_SAML_ATTRIBUTES: Required<SamlAttributeMap> = {
   picture: ['picture', 'avatar', 'thumbnailPhoto'],
 }
 
-const EMAIL_FORMAT = 'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress'
-const looksLikeEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
-
 /** First non-empty string among the attributes named in `names` (multi-valued attributes: first value). */
 export function pickAttribute(profile: SamlProfile, names: string[]): string | undefined {
   for (const name of names) {
@@ -64,14 +62,9 @@ export function samlProfile(connection: SamlConnection, profile: SamlProfile): S
     picture: [...(connection.attributes?.picture ?? []), ...DEFAULT_SAML_ATTRIBUTES.picture],
   }
 
-  // Attributes first; the NameID only when it is an email (the format says so and it looks like one).
-  let email = pickAttribute(profile, map.email)
-  if (!email && profile.nameIDFormat === EMAIL_FORMAT && looksLikeEmail(profile.nameID)) {
-    email = profile.nameID
-  } else if (!email && looksLikeEmail(profile.nameID)) {
-    email = profile.nameID
-  }
-  if (email && !looksLikeEmail(email)) email = undefined
+  // Attributes first; a NameID that looks like an email is the fallback, whatever its declared format.
+  const candidate = pickAttribute(profile, map.email) ?? profile.nameID
+  const email = looksLikeEmail(candidate) ? candidate : undefined
   const composed = [pickAttribute(profile, map.firstName), pickAttribute(profile, map.lastName)]
     .filter(Boolean)
     .join(' ')

@@ -1,7 +1,6 @@
 /**
  * Extracts what a SAML connection needs from an identity provider's metadata document
- * (`EntityDescriptor` → `IDPSSODescriptor`). Only the DOM parser that ships with
- * `@node-saml/node-saml` is used, so the optional peer dependency covers it.
+ * (`EntityDescriptor` → `IDPSSODescriptor`).
  */
 export interface IdpMetadata {
   entityId: string

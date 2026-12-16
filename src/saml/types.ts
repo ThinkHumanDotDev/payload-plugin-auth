@@ -39,7 +39,7 @@ export interface SamlConnection {
   idpCert: string | string[]
   /** IdP entity id. When set, the `Issuer` of responses must match. */
   idpIssuer?: string
-  /** IdP single logout URL, advertised in the SP metadata only (SLO is not implemented). */
+  /** IdP single logout URL. Unused so far: single logout is not implemented. */
   logoutUrl?: string
   /**
    * Service-provider entity id (the `Issuer` of requests and the expected `Audience`). Default: the
