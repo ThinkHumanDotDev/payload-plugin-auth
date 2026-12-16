@@ -124,7 +124,9 @@ Failures redirect to `errorRedirect` (default `/login`) with `?error=<code>`; se
    example when administrators create every user. A function replaces both checks. Signed-in users can
    always link explicitly, see below.
 3. Otherwise, when `autoProvision` allows it, a new user is created (`email`, `name`, a random password)
-   plus whatever `mapNewUser` returns, and the account is linked.
+   plus whatever `mapNewUser` returns, and the account is linked. With `auth.verify`, the user starts
+   verified when the provider verified the email. Otherwise Payload sends its verification email and
+   logins end with `user_unverified` until the user confirms.
 
 Every step has a hook (`users` option, shared by both plugins):
 
@@ -333,6 +335,7 @@ The accounts collection (`auth-accounts`) has `user`, `provider`, `providerAccou
 | `email_missing`         | No email released                                                  |
 | `email_unverified`      | Existing user with that email, email not asserted verified         |
 | `link_required`         | Existing user with that email whose own email is not verified      |
+| `user_unverified`       | `auth.verify` is on and the user has not confirmed their email     |
 | `provisioning_disabled` | No matching user and `autoProvision` is off                        |
 | `account_in_use`        | Linking: identity belongs to another user                          |
 | `not_signed_in`         | Linking requested without a session                                |

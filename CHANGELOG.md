@@ -11,6 +11,12 @@ All notable changes to this project are documented here. The format follows
   (`auth.verify`). Collections without `auth.verify` need `linkByVerifiedEmail: true` to link by email. Refused
   logins end with the new code `link_required`.
 
+### Fixed
+
+- Single sign-on works in collections with `auth.verify`: users whose provider verified their email are created as
+  verified and get no verification email. Logins of unverified users end with the new code `user_unverified` instead
+  of a session that Payload rejects.
+
 ## [0.2.0] - 2026-11-01
 
 ### Changed

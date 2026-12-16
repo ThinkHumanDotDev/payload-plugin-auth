@@ -183,10 +183,17 @@ export interface ResolveUserArgs extends AccountsClient {
   options?: UserResolutionOptions
 }
 
-/** Whether the users collection stores passwords (the local strategy is on). */
-function usesLocalStrategy(payload: Payload, usersSlug: string): boolean {
+/** What Payload's local strategy needs on a new user: a password and, with `auth.verify`, the verdict. */
+function localStrategyData(
+  { payload, usersSlug }: AccountsClient,
+  { emailVerified }: ExternalIdentity,
+): Record<string, unknown> {
   const auth = payload.collections[usersSlug]?.config.auth
-  return Boolean(auth) && !auth?.disableLocalStrategy
+  if (!auth || auth.disableLocalStrategy) return {}
+  return {
+    password: randomPassword(),
+    ...(auth.verify ? { _verified: emailVerified } : {}),
+  }
 }
 
 /**
@@ -297,13 +304,15 @@ export async function resolveUser(args: ResolveUserArgs): Promise<ResolvedUser> 
   const data: Record<string, unknown> = {
     email,
     name: identity.name,
-    ...(usesLocalStrategy(payload, client.usersSlug) ? { password: randomPassword() } : {}),
+    ...localStrategyData(client, identity),
     ...((await options.mapNewUser?.(ctx)) ?? {}),
   }
   const user = asUser(
     await payload.create({
       collection: client.usersSlug,
       data,
+      // The provider has verified the address already; otherwise Payload's own email does it.
+      disableVerificationEmail: data._verified === true,
       depth: 0,
       req,
       overrideAccess: true,
