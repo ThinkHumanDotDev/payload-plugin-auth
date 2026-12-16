@@ -153,6 +153,10 @@ oauthPlugin({
 })
 ```
 
+Sessions follow the same rules as Payload's own login: locked users are refused, and the users
+collection's `beforeLogin` and `afterLogin` hooks run. Throw in `beforeLogin` to keep a user out however they
+sign in.
+
 Signed-in users can **link** another identity: send them to `/oauth/:provider/login?link=1&next=/settings`.
 The callback attaches the identity to their account (refusing identities that belong to someone else with
 `account_in_use`) and redirects without issuing a new session. Use `listAccounts` / `unlinkAccount` from the
@@ -336,6 +340,8 @@ The accounts collection (`auth-accounts`) has `user`, `provider`, `providerAccou
 | `email_unverified`      | Existing user with that email, email not asserted verified         |
 | `link_required`         | Existing user with that email whose own email is not verified      |
 | `user_unverified`       | `auth.verify` is on and the user has not confirmed their email     |
+| `account_locked`        | Payload locked the user after failed password logins               |
+| `login_refused`         | A `beforeLogin` hook of the users collection threw                 |
 | `provisioning_disabled` | No matching user and `autoProvision` is off                        |
 | `account_in_use`        | Linking: identity belongs to another user                          |
 | `not_signed_in`         | Linking requested without a session                                |

@@ -16,6 +16,8 @@ All notable changes to this project are documented here. The format follows
 - Single sign-on works in collections with `auth.verify`: users whose provider verified their email are created as
   verified and get no verification email. Logins of unverified users end with the new code `user_unverified` instead
   of a session that Payload rejects.
+- Single sign-on applies the users collection's login rules: `beforeLogin` and `afterLogin` hooks run, and users
+  locked by `maxLoginAttempts` are refused. New codes: `login_refused` and `account_locked`.
 
 ## [0.2.0] - 2026-11-01
 

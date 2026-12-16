@@ -398,6 +398,8 @@ export function createOAuth(options: OAuthOptions): OAuth {
         }
         const session = await createSessionCookie({
           payload,
+          req,
+          request,
           collectionSlug: usersSlug,
           userId: resolved.user.id,
         })
