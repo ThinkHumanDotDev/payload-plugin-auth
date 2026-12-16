@@ -1,4 +1,5 @@
 import crypto from 'node:crypto'
+import { setTimeout } from 'node:timers/promises'
 
 import type { Payload, PayloadRequest, Where } from 'payload'
 
@@ -220,6 +221,52 @@ async function assertLinkableByEmail(
 }
 
 /**
+ * Creates a user and their linked account, or neither: a user left without the account would block
+ * every later login of the identity. Undone by hand because not every database has transactions.
+ */
+async function provision(
+  client: AccountsClient,
+  identity: ExternalIdentity,
+  data: Record<string, unknown>,
+): Promise<Pick<ResolvedUser, 'user' | 'account'>> {
+  const { payload, req, usersSlug } = client
+  const user = asUser(
+    await payload.create({
+      collection: usersSlug,
+      data,
+      // The provider has verified the address already; otherwise Payload's own email does it.
+      disableVerificationEmail: data._verified === true,
+      depth: 0,
+      req,
+      overrideAccess: true,
+    }),
+  )
+  try {
+    return { user, account: await createAccount(client, user.id, identity) }
+  } catch (error) {
+    await payload.delete({ collection: usersSlug, id: user.id, req, overrideAccess: true })
+    throw error
+  }
+}
+
+/**
+ * The user a simultaneous first login of the same identity created, if there is one. That login may be
+ * between its two inserts, hence the short wait.
+ */
+async function awaitConcurrentLogin(
+  client: AccountsClient,
+  identity: ExternalIdentity,
+): Promise<Pick<ResolvedUser, 'user' | 'account'> | null> {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    if (attempt > 0) await setTimeout(100)
+    const account = await findAccount(client, identity.provider, identity.providerAccountId)
+    const user = account && (await findUserById(client, accountUserId(account)))
+    if (user) return { user, account }
+  }
+  return null
+}
+
+/**
  * Maps an authenticated identity to a user:
  *
  * 1. a linked account `(provider, providerAccountId)` → that user;
@@ -307,18 +354,16 @@ export async function resolveUser(args: ResolveUserArgs): Promise<ResolvedUser> 
     ...localStrategyData(client, identity),
     ...((await options.mapNewUser?.(ctx)) ?? {}),
   }
-  const user = asUser(
-    await payload.create({
-      collection: client.usersSlug,
-      data,
-      // The provider has verified the address already; otherwise Payload's own email does it.
-      disableVerificationEmail: data._verified === true,
-      depth: 0,
-      req,
-      overrideAccess: true,
-    }),
-  )
-  const account = await createAccount(client, user.id, identity)
+  let provisioned: Pick<ResolvedUser, 'user' | 'account'>
+  try {
+    provisioned = await provision(client, identity, data)
+  } catch (error) {
+    const winner = await awaitConcurrentLogin(client, identity)
+    if (!winner) throw error
+    await options.afterLogin?.({ ...ctx, user: winner.user, created: false, linked: false })
+    return { ...winner, created: false, linked: false }
+  }
+  const { user, account } = provisioned
   payload.logger.info(
     { user: user.id, provider: identity.provider },
     'payload-auth: provisioned user from external identity',
