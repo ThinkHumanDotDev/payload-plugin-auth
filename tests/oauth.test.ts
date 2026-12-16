@@ -368,7 +368,7 @@ describe('findUser hook', () => {
     })
     issuer.setUser({
       sub: 'legacy-7',
-      email: 'different-' + email('legacy'),
+      email: `different-${email('legacy')}`,
       email_verified: false,
     })
     const { res } = await loginVia('corp')
@@ -412,7 +412,7 @@ describe('linking and logout', () => {
       '/login?error=not_signed_in',
     )
 
-    issuer.setUser({ sub: 'jane-plain', email: 'other-' + email('jane'), email_verified: false })
+    issuer.setUser({ sub: 'jane-plain', email: `other-${email('jane')}`, email_verified: false })
     const started = await startLogin('plain', { link: '1', next: '/settings' }, headers)
     expect(started.res.status).toBe(302)
     const callbackUrl = await authorizeAt(started.location)
@@ -431,7 +431,7 @@ describe('linking and logout', () => {
     issuer.setUser({ sub: 'larry-sso', email: email('larry'), email_verified: true })
     const larry = await loginVia('corp')
     const larrySession = sessionCookieOf(payload, larry.res)?.split(';')[0] as string
-    issuer.setUser({ sub: 'jane-plain', email: 'other-' + email('jane') })
+    issuer.setUser({ sub: 'jane-plain', email: `other-${email('jane')}` })
     const attempt = await startLogin(
       'plain',
       { link: '1', next: '/settings' },

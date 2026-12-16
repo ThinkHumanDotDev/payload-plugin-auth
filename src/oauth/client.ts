@@ -38,7 +38,6 @@ function clientAuth(provider: OAuthProvider): oidc.ClientAuth {
       return oidc.ClientSecretPost(provider.clientSecret)
     case 'none':
       return oidc.None()
-    case 'client_secret_basic':
     default:
       return oidc.ClientSecretBasic(provider.clientSecret)
   }
