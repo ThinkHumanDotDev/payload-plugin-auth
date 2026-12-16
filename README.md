@@ -282,7 +282,7 @@ listConnections, callbackUrl, metadataUrl, entityId }`.
 | `identifierFormat?`                                | Default `urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress`; `null` to omit |
 | `wantAssertionsSigned` / `wantAuthnResponseSigned` | Defaults `true` / `false`                                                        |
 | `acceptedClockSkewMs`, `maxAssertionAgeMs`         | Defaults 5000 / 0                                                                |
-| `allowIdpInitiated`                                | Default `false`                                                                  |
+| `allowIdpInitiated`                                | Default `false`; needs `replayCheck`                                             |
 | `attributes`                                       | Attribute names per identity field, merged over the built-in list                |
 | `emailVerified`                                    | Default `true` (the IdP is authoritative); `false` disables linking by email     |
 | `profile(profile)`                                 | Replace the attribute mapping                                                    |
@@ -295,11 +295,18 @@ logoutUrl, nameIdFormats }` for an admin UI that accepts metadata by URL or past
 - Solicited responses must carry the `InResponseTo` of the request this server issued; the request id
   travels in a sealed cookie (`payload-auth-saml`, `SameSite=None; Secure` on https because the ACS is a
   cross-site POST). IdP-initiated responses are accepted only when the connection allows them and only
-  without an `InResponseTo`.
+  when neither the response nor its signed assertion carries an `InResponseTo`.
 - Signatures (assertion and/or response), audience, `NotBefore`/`NotOnOrAfter`, subject confirmation and
   issuer are validated by `@node-saml/node-saml`; the plugin adds the issuer check for login responses.
-- Provide `replayCheck(assertionId, expiresAt)` backed by Redis or a database to refuse a replayed
-  assertion within its validity window across processes.
+- `replayCheck(assertionId, expiresAt)` refuses an assertion that was used before. It is **required** for
+  connections with `allowIdpInitiated`, where nothing else stops a captured response from being posted
+  again, and recommended for all others. Check and store in one atomic step shared by all processes:
+
+  ```ts
+  replayCheck: async (id, expiresAt) =>
+    (await redis.set(`saml:${id}`, '1', 'PXAT', expiresAt.getTime(), 'NX')) === 'OK',
+  ```
+
 - Single logout is not implemented.
 
 ## Core API

@@ -22,5 +22,5 @@ or Payload itself belong to those projects, but tell us if this package uses the
   public sign-up, turn on `auth.verify` instead and leave the option unset.
 - Link by email only for providers that assert verified emails; for SAML set
   `emailVerified: false` on connections whose IdP you do not fully control, or verify domains yourself.
-- Provide a `replayCheck` backed by shared storage for SAML in multi-process deployments.
+- Provide a `replayCheck` backed by shared storage for SAML. IdP-initiated login does not work without one.
 - Rate-limit the login and callback endpoints; the package deliberately leaves that to the host.
