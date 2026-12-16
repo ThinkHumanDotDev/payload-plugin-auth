@@ -63,4 +63,29 @@ describe('linking by email with auth.verify', () => {
       ).rejects.toMatchObject({ code: 'link_required' })
     }
   })
+  it('keeps a public provider out of administrator accounts with the documented guard', async () => {
+    const guarded = (email: string, emailVerified: boolean) =>
+      signIn(payload, email, {
+        provider: 'discord',
+        emailVerified,
+        linkByVerifiedEmail: ({ identity, user }) => {
+          const { roles, _verified } = user as { roles?: string[]; _verified?: boolean }
+          if (identity.provider === 'discord' && roles?.includes('admin')) return false
+          return identity.emailVerified && _verified === true
+        },
+      })
+    await register(payload, 'admin@example.test', { roles: ['admin'], _verified: true })
+    const member = await register(payload, 'member@example.test', {
+      roles: ['member'],
+      _verified: true,
+    })
+    const refused = { code: 'email_unverified' }
+    await expect(guarded('admin@example.test', true)).rejects.toMatchObject(refused)
+    await expect(guarded('admin@example.test', false)).rejects.toMatchObject(refused)
+    await expect(guarded('member@example.test', false)).rejects.toMatchObject(refused)
+    expect(await guarded('member@example.test', true)).toMatchObject({
+      linked: true,
+      user: { id: member.id },
+    })
+  })
 })
