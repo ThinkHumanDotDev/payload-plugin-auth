@@ -17,6 +17,7 @@
   Microsoft Entra ID, GitLab, Discord, Cloudflare Access, any OIDC issuer and any plain OAuth 2.0 server.
 - **`@thinkhuman/payload-plugin-auth/saml`** — SAML 2.0 service provider: SP-initiated login (HTTP-Redirect),
   optional IdP-initiated login, HTTP-POST assertion consumer, SP metadata, IdP metadata parsing.
+- **`@thinkhuman/payload-plugin-auth/admin`** — sign-in buttons for Payload's admin login page.
 - **`@thinkhuman/payload-plugin-auth`** (core) — a `linked accounts` collection (`provider + providerAccountId →
 user`, many per user), Payload session issuance that is indistinguishable from a password login, identity →
   user resolution with hooks (match account → link by verified email → provision), sealed transaction cookies.
@@ -108,6 +109,47 @@ providers.map((p) => (
 Successful logins set the regular Payload auth cookie and redirect to `next` (same-origin paths only).
 Failures redirect to `errorRedirect` (default `/login`) with `?error=<code>`; see
 [Error codes](#error-codes).
+
+## Admin login page
+
+Payload's login page shows the buttons once the component is registered:
+
+```ts
+admin: {
+  components: {
+    beforeLogin: ['@thinkhuman/payload-plugin-auth/admin#LoginButtons'],
+  },
+},
+plugins: [oauthPlugin({ providers, errorRedirect: '/admin/login' })],
+```
+
+Run `payload generate:importmap` afterwards. Each provider from `GET /oauth/providers` gets a "Sign in with …"
+link that returns to the admin page the user asked for. `errorRedirect` sends failed logins back to this
+page, where `?error=<code>` appears as a message.
+
+Options go into `clientProps`:
+
+```ts
+beforeLogin: [
+  {
+    path: '@thinkhuman/payload-plugin-auth/admin#LoginButtons',
+    clientProps: {
+      messages: { invitation_required: 'Ask an administrator for an invitation.' },
+      hidePasswordForm: true,
+    },
+  },
+],
+```
+
+| Prop               | Default  | Notes                                                                                        |
+| ------------------ | -------- | -------------------------------------------------------------------------------------------- |
+| `basePath`         | `/oauth` | Same as the plugin's `basePath`                                                              |
+| `icons`            | `{}`     | React nodes by the provider's `icon` (`github`, `google`, ...)                               |
+| `messages`         | `{}`     | Texts by error code, also for codes your hooks throw                                         |
+| `hidePasswordForm` | `false`  | Only hides the form. [Refuse password logins](#single-sign-on-only) on the server as well    |
+
+While the users collection is empty, Payload shows its create-first-user screen instead of the login page. To
+create the first account through a provider, open `/api/users/oauth/<provider>/login?next=/admin` directly.
 
 ## How identities become users
 

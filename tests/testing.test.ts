@@ -80,12 +80,15 @@ describe('mock issuer', () => {
       /EADDRINUSE/,
     )
   })
+})
 
-  it('is not imported by the other entry points', () => {
+describe('entry points', () => {
+  it('keep React and the mock issuer out of the core, OAuth and SAML', () => {
     const sources = readdirSync('src', { recursive: true, encoding: 'utf8' })
-      .filter((file) => file.endsWith('.ts') && !file.startsWith('testing'))
+      .filter((file) => /\.tsx?$/.test(file) && !/^(admin|testing)\b/.test(file))
       .map((file) => readFileSync(path.join('src', file), 'utf8'))
     expect(sources.length).toBeGreaterThan(10)
-    expect(sources.filter((source) => /from '[^']*testing/.test(source))).toEqual([])
+    const forbidden = /from '([^']*\/(admin|testing)\/[^']*|react[^']*|@payloadcms\/ui[^']*)'/
+    expect(sources.filter((source) => forbidden.test(source))).toEqual([])
   })
 })

@@ -50,6 +50,11 @@
       "import": "./dist/saml/index.js",
       "default": "./dist/saml/index.js"
     },
+    "./admin": {
+      "types": "./dist/admin/index.d.ts",
+      "import": "./dist/admin/index.js",
+      "default": "./dist/admin/index.js"
+    },
     "./testing": {
       "types": "./dist/testing/index.d.ts",
       "import": "./dist/testing/index.js",
@@ -73,9 +78,17 @@
   },
   "peerDependencies": {
     "@node-saml/node-saml": "^5.0.0",
-    "payload": "^3.0.0"
+    "@payloadcms/ui": "^3.0.0",
+    "payload": "^3.0.0",
+    "react": "^19.0.0"
   },
   "peerDependenciesMeta": {
+    "@payloadcms/ui": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
     "@node-saml/node-saml": {
       "optional": true
     }
@@ -89,9 +102,15 @@
     "@biomejs/biome": "2.6.4",
     "@node-saml/node-saml": "^5.1.0",
     "@payloadcms/db-sqlite": "3.92.0",
+    "@payloadcms/ui": "3.92.0",
     "@thinkhuman/biome-config": "github:ThinkHumanDotDev/biome-config#v1.2.0",
     "@types/node": "^26.6.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "happy-dom": "^21.0.4",
     "payload": "3.92.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "typescript": "^6.0.3",
     "vitest": "^5.0.5",
     "xml-crypto": "^6.3.3"
