@@ -28,7 +28,7 @@ import {
 
 let payload: Payload
 let saml: ReturnType<typeof createSaml>
-const seenAssertions = new Set<string>()
+const seenAssertions = new Map<string, Date>()
 
 const run = Date.now().toString(36)
 const email = (name: string) => `${name}-${run}@corp.test`
@@ -119,9 +119,9 @@ beforeAll(async () => {
   saml = createSaml({
     connections,
     users: { linkByVerifiedEmail: true, mapNewUser: () => ({ roles: ['member'] }) },
-    replayCheck: (assertionId) => {
+    replayCheck: (assertionId, expiresAt) => {
       if (seenAssertions.has(assertionId)) return false
-      seenAssertions.add(assertionId)
+      seenAssertions.set(assertionId, expiresAt)
       return true
     },
   })
@@ -368,6 +368,50 @@ describe('IdP-initiated login', () => {
       nameId: victim,
     }).xml
     expect(locationOf(await postAcs('unsolicited', takeover))).toBe('/login?error=email_unverified')
+  })
+})
+
+describe('assertion replay', () => {
+  const url = (path: string) => `${SERVER_URL}/api/users/saml/unsolicited/${path}`
+  const unsolicited = (overrides: Partial<ResponseOptions> = {}) =>
+    buildSamlResponse({
+      destination: url('acs'),
+      audience: url('metadata'),
+      nameId: email('replayed'),
+      ...overrides,
+    })
+
+  it('accepts an unsolicited response once and remembers it for the clock skew too', async () => {
+    const { xml, assertionId } = unsolicited({ expiresInMs: 60_000 })
+    const before = Date.now()
+    expect(sessionCookieOf(payload, await postAcs('unsolicited', xml))).toBeDefined()
+    const replay = await postAcs('unsolicited', xml)
+    expect(locationOf(replay)).toBe('/login?error=state_mismatch')
+    expect(sessionCookieOf(payload, replay)).toBeUndefined()
+    expect(seenAssertions.get(assertionId)?.getTime()).toBeGreaterThan(before + 60_000 + 4000)
+  })
+
+  it('refuses an assertion that answers a request when the unsigned wrapper hides it', async () => {
+    const { xml } = unsolicited({ inResponseTo: '_captured' })
+    // Only the assertion is signed: the attribute on the Response can be removed by anyone.
+    const stripped = xml.replace(' InResponseTo="_captured"', '')
+    expect(stripped).toContain('InResponseTo="_captured"')
+    const res = await postAcs('unsolicited', stripped)
+    expect(locationOf(res)).toBe('/login?error=exchange_failed')
+    expect(sessionCookieOf(payload, res)).toBeUndefined()
+  })
+
+  it('does not allow IdP-initiated login without a replayCheck', async () => {
+    expect(() => createSaml({ connections })).toThrow(/replayCheck/)
+
+    const dynamic = createSaml({ connections: { get: async () => connections[1] } })
+    const body = new URLSearchParams({ SAMLResponse: encodeResponse(unsolicited().xml) })
+    const res = await dynamic.handlers.acs(new Request(url('acs'), { method: 'POST', body }), {
+      payload,
+      connectionId: 'unsolicited',
+    })
+    expect(locationOf(res)).toBe('/login?error=exchange_failed')
+    expect(sessionCookieOf(payload, res)).toBeUndefined()
   })
 })
 

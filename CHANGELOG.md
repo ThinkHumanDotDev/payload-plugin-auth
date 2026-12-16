@@ -10,6 +10,7 @@ All notable changes to this project are documented here. The format follows
 - **Breaking:** an identity links to an existing user by email only when that user's own email is verified
   (`auth.verify`). Collections without `auth.verify` need `linkByVerifiedEmail: true` to link by email. Refused
   logins end with the new code `link_required`.
+- **Breaking:** SAML connections with `allowIdpInitiated` need the `replayCheck` option.
 
 ### Fixed
 
@@ -18,6 +19,9 @@ All notable changes to this project are documented here. The format follows
   of a session that Payload rejects.
 - Single sign-on applies the users collection's login rules: `beforeLogin` and `afterLogin` hooks run, and users
   locked by `maxLoginAttempts` are refused. New codes: `login_refused` and `account_locked`.
+- SAML: an assertion that answers a login request is no longer accepted as IdP-initiated when the `InResponseTo` of
+  the surrounding response is removed. `replayCheck` now also covers the accepted clock skew, and assertions without
+  an id or expiry are refused.
 
 ## [0.2.0] - 2026-11-01
 

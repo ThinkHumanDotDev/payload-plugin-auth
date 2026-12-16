@@ -62,7 +62,7 @@ export interface SamlConnection {
   acceptedClockSkewMs?: number
   /** Reject assertions issued longer ago than this (`IssueInstant`). Default 0 = no limit beyond the conditions. */
   maxAssertionAgeMs?: number
-  /** Accept unsolicited (IdP-initiated) responses. Default `false`. */
+  /** Accept unsolicited (IdP-initiated) responses. Default `false`; needs the `replayCheck` option. */
   allowIdpInitiated?: boolean
   forceAuthn?: boolean
   /** Requested authentication contexts; default: none requested (`disableRequestedAuthnContext`). */
@@ -123,9 +123,9 @@ export interface SamlErrorContext {
 }
 
 /**
- * Guards against assertion replay beyond what `InResponseTo` gives: called with the assertion id
- * and its expiry; return `false` when the id was seen before. Back it with Redis or a database in
- * multi-process deployments.
+ * Guards against assertion replay beyond what `InResponseTo` gives: called with the assertion id and
+ * the time until which it must be remembered; return `false` when the id was seen before. Check and
+ * store in one atomic step (Redis `SET key 1 NX PXAT <time>`, a unique index), shared by all processes.
  */
 export type AssertionReplayCheck = (
   assertionId: string,
@@ -153,6 +153,7 @@ export interface SamlOptions {
   secret?: string
   allowLinking?: boolean
   users?: UserResolutionOptions
+  /** Required when a connection sets `allowIdpInitiated`. */
   replayCheck?: AssertionReplayCheck
   onAuthenticated?: (ctx: SamlAuthenticatedContext) => Promise<Response | void> | Response | void
   onError?: (ctx: SamlErrorContext) => Promise<Response | void> | Response | void

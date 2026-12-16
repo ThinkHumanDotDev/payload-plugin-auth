@@ -21,6 +21,7 @@ import { createSessionCookie } from '../core/session.js'
 import { createTransactionStore, type TransactionStore } from '../core/transaction.js'
 import type { AuthUser, ExternalIdentity, ProviderInfo, ResolvedUser } from '../core/types.js'
 
+import { readSignedAssertion } from './assertion.js'
 import { samlProfile } from './profile.js'
 import type {
   ConnectionContext,
@@ -92,6 +93,10 @@ const isResolver = (
 const serverUrlOf = (payload: Payload, request: Request): string =>
   trimSlash(payload.config.serverURL || new URL(request.url).origin)
 
+/** Nothing but `replayCheck` ties an unsolicited response to one login. */
+const replayCheckRequired = (connection: SamlConnection): string =>
+  `connection "${connection.id}" allows IdP-initiated login, which needs the replayCheck option`
+
 /** A SAML request id must be an XML NCName: start with a letter or underscore. */
 const newRequestId = () => `_${crypto.randomBytes(16).toString('hex')}`
 
@@ -134,6 +139,8 @@ export function createSaml(options: SamlOptions): Saml {
       if (ids.has(connection.id))
         throw new Error(`payload-auth: duplicate connection id "${connection.id}"`)
       ids.add(connection.id)
+      if (connection.allowIdpInitiated && !options.replayCheck)
+        throw new Error(`payload-auth: ${replayCheckRequired(connection)}`)
     }
   }
 
@@ -307,6 +314,12 @@ export function createSaml(options: SamlOptions): Saml {
       if (!transaction && !connection.allowIdpInitiated) {
         return fail(ctx, 'state_mismatch', [clear], new AuthError('state_mismatch'))
       }
+      if (!transaction && !options.replayCheck) {
+        // Connections from a resolver are only known now; static ones were refused at startup.
+        const error = new Error(replayCheckRequired(connection))
+        payload.logger.error({ connection: connection.id }, `payload-auth: ${error.message}`)
+        return fail(ctx, 'exchange_failed', [clear], error)
+      }
       const requestId =
         typeof transaction?.requestId === 'string' ? transaction.requestId : undefined
 
@@ -316,8 +329,9 @@ export function createSaml(options: SamlOptions): Saml {
 
       try {
         const { SAML, ValidateInResponseTo } = await loadNodeSaml()
+        const config = samlConfig(connection, ctx)
         const saml = new SAML({
-          ...samlConfig(connection, ctx),
+          ...config,
           // Solicited responses must answer our request (the id travels in the sealed cookie);
           // unsolicited ones are accepted only when the connection allows IdP-initiated login, and
           // then only without an `InResponseTo` we never issued.
@@ -342,18 +356,14 @@ export function createSaml(options: SamlOptions): Saml {
           )
         }
 
+        const assertion = readSignedAssertion(samlProfileValue)
+        if (!requestId && assertion.solicited) {
+          throw new Error('Unsolicited response carries an assertion that answers a request')
+        }
         if (options.replayCheck) {
-          const assertion = profile.getAssertion?.() as Record<string, unknown> | undefined
-          const assertionNode = assertion?.Assertion as Record<string, unknown> | undefined
-          const attrs = assertionNode?.$ as Record<string, string> | undefined
-          const id = attrs?.ID
-          const conditions = (
-            assertionNode?.Conditions as Array<{ $?: Record<string, string> }> | undefined
-          )?.[0]?.$
-          const notOnOrAfter = conditions?.NotOnOrAfter
-            ? new Date(conditions.NotOnOrAfter)
-            : new Date(Date.now() + 10 * 60_000)
-          if (id && !(await options.replayCheck(id, notOnOrAfter, ctx))) {
+          // The assertion is accepted for the clock skew beyond its expiry, so it must be remembered too.
+          const expiresAt = new Date(assertion.expiresAt.getTime() + config.acceptedClockSkewMs)
+          if (!(await options.replayCheck(assertion.id, expiresAt, ctx))) {
             throw new AuthError('state_mismatch')
           }
         }
