@@ -112,10 +112,17 @@ Failures redirect to `errorRedirect` (default `/login`) with `?error=<code>`; se
 ## How identities become users
 
 1. A linked account with the same `(provider, providerAccountId)` → that user.
-2. Otherwise a user with the same email, **only if the provider asserted the email as verified**
-   (`email_verified` for OIDC, the primary verified email for GitHub, `emailVerified` on a SAML
-   connection). An unverified email never takes over an existing account (`email_unverified`), unless
-   `linkByVerifiedEmail` is a function and it says so (for example because the tenant verified the domain).
+2. Otherwise a user with the same email, **only if both sides verified it**:
+   - the provider asserted the email as verified (`email_verified` for OIDC, the primary verified email
+     for GitHub, `emailVerified` on a SAML connection); if not, the login ends with `email_unverified`;
+   - the existing user is verified (`auth.verify` on the users collection); if not, it ends with
+     `link_required`. Otherwise somebody could sign up with another person's address and keep access to
+     the account after its real owner signs in.
+
+   Collections without `auth.verify` cannot tell, so they never link by email unless you set
+   `linkByVerifiedEmail: true`. Do that only when nobody can register an address they do not own, for
+   example when administrators create every user. A function replaces both checks. Signed-in users can
+   always link explicitly, see below.
 3. Otherwise, when `autoProvision` allows it, a new user is created (`email`, `name`, a random password)
    plus whatever `mapNewUser` returns, and the account is linked.
 
@@ -126,8 +133,8 @@ oauthPlugin({
   providers,
   users: {
     autoProvision: ({ provider }) => provider.meta?.jit !== false,
-    // or a function: ({ identity, user }) => identity.emailVerified || trustedDomain(identity.email)
-    linkByVerifiedEmail: true,
+    // true, false or a function that replaces the default checks, see step 2
+    linkByVerifiedEmail: ({ identity }) => identity.emailVerified && ownDomain(identity.email),
     mapNewUser: ({ identity }) => ({ roles: ['member'], avatarUrl: identity.picture }),
     beforeProvision: async ({ payload, identity }) => {
       // Throw to refuse with your own code → /login?error=invitation_required
@@ -325,6 +332,7 @@ The accounts collection (`auth-accounts`) has `user`, `provider`, `providerAccou
 | `exchange_failed`       | Token exchange, assertion validation or profile retrieval failed   |
 | `email_missing`         | No email released                                                  |
 | `email_unverified`      | Existing user with that email, email not asserted verified         |
+| `link_required`         | Existing user with that email whose own email is not verified      |
 | `provisioning_disabled` | No matching user and `autoProvision` is off                        |
 | `account_in_use`        | Linking: identity belongs to another user                          |
 | `not_signed_in`         | Linking requested without a session                                |

@@ -10,6 +10,7 @@ import type {
   LinkedAccount,
   ProviderInfo,
   ResolvedUser,
+  UserContext,
   UserId,
   UserResolutionOptions,
 } from './types.js'
@@ -189,11 +190,34 @@ function usesLocalStrategy(payload: Payload, usersSlug: string): boolean {
 }
 
 /**
+ * Throws unless an identity may be attached to the existing user that has its email. Both sides must have
+ * proven the address: whoever registered the account first would otherwise keep their password (or
+ * their own linked identity) and share the account with the real owner of the email.
+ */
+async function assertLinkableByEmail(
+  ctx: UserContext,
+  usersSlug: string,
+  rule: UserResolutionOptions['linkByVerifiedEmail'],
+): Promise<void> {
+  if (typeof rule === 'function') {
+    if (!(await rule(ctx))) throw new AuthError('email_unverified')
+    return
+  }
+  if (rule === false || !ctx.identity.emailVerified) throw new AuthError('email_unverified')
+  const { auth } = ctx.payload.collections[usersSlug]?.config ?? {}
+  // Without `auth.verify` Payload does not know who owns an address; only the host can vouch for it.
+  const accountVerified = auth?.verify
+    ? (ctx.user as { _verified?: boolean | null })._verified === true
+    : rule === true
+  if (!accountVerified) throw new AuthError('link_required')
+}
+
+/**
  * Maps an authenticated identity to a user:
  *
  * 1. a linked account `(provider, providerAccountId)` → that user;
  * 2. otherwise a user with the same email, linked only when the provider asserted the email as
- *    verified (`linkByVerifiedEmail`); an unverified email never takes over an existing account;
+ *    verified and the account's own email is verified too (`linkByVerifiedEmail`);
  * 3. otherwise, when `autoProvision` allows it, a new user with a random password.
  *
  * Throws `AuthError` with a code the handlers redirect to the error page with. Host hooks may throw
@@ -245,11 +269,11 @@ export async function resolveUser(args: ResolveUserArgs): Promise<ResolvedUser> 
   if (email) {
     const existingUser = await findUserByEmail(client, email)
     if (existingUser) {
-      const allowed =
-        typeof options.linkByVerifiedEmail === 'function'
-          ? await options.linkByVerifiedEmail({ ...ctx, user: existingUser })
-          : options.linkByVerifiedEmail !== false && identity.emailVerified
-      if (!allowed) throw new AuthError('email_unverified')
+      await assertLinkableByEmail(
+        { ...ctx, user: existingUser },
+        client.usersSlug,
+        options.linkByVerifiedEmail,
+      )
       await options.beforeLink?.({ ...ctx, user: existingUser })
       const account = await createAccount(client, existingUser.id, identity)
       payload.logger.info(

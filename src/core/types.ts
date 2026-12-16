@@ -70,10 +70,16 @@ export interface UserResolutionOptions {
    */
   autoProvision?: boolean | ((ctx: IdentityContext) => boolean | Promise<boolean>)
   /**
-   * Attach the identity to an existing user with the same email when the provider asserts the
-   * email as verified. Default `true`; `false` never links by email. A function decides per login
-   * (it receives the matched user) and replaces the verified-email rule, for example to also trust
-   * a domain the tenant has proven to own. Unverified emails never take over an account otherwise.
+   * Attach the identity to an existing user with the same email. The provider must assert the email
+   * as verified, and the account's own email must be verified too: otherwise somebody who signed up
+   * with another person's address would share the account once its real owner signs in.
+   *
+   * - unset: link when the collection has `auth.verify` and the user is verified;
+   * - `true`: also link in collections without `auth.verify`. Only for applications where nobody can
+   *   register an address they do not own (for example when administrators create every user);
+   * - `false`: never link by email;
+   * - a function decides per login (it receives the matched user) and replaces both checks, for
+   *   example to trust a domain the tenant has proven to own.
    */
   linkByVerifiedEmail?: boolean | ((ctx: UserContext) => boolean | Promise<boolean>)
   /** Refuse identities without an email. Default `true` (users collections normally require one). */

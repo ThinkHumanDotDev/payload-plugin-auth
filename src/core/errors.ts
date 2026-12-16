@@ -18,6 +18,9 @@ export const AUTH_ERROR_CODES = {
   /** An account with the same email exists but the provider did not assert the email as verified. */
   email_unverified:
     'An account with your email already exists but your identity provider has not verified it.',
+  /** An account with the same email exists, but nothing proves that its owner controls that email. */
+  link_required:
+    'An account with your email already exists. Sign in to it another way, then link this sign-in method.',
   /** No matching account and provisioning is off. */
   provisioning_disabled: 'No account exists for your identity and automatic signup is disabled.',
   /** Linking: the identity is already attached to a different account. */
