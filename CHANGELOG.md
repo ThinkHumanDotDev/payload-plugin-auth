@@ -19,6 +19,8 @@ All notable changes to this project are documented here. The format follows
   of a session that Payload rejects.
 - Single sign-on applies the users collection's login rules: `beforeLogin` and `afterLogin` hooks run, and users
   locked by `maxLoginAttempts` are refused. New codes: `login_refused` and `account_locked`.
+- OpenID Connect: an email from UserInfo is no longer treated as verified because the ID token verified a different
+  one.
 - SAML: an assertion that answers a login request is no longer accepted as IdP-initiated when the `InResponseTo` of
   the surrounding response is removed. `replayCheck` now also covers the accepted clock skew, and assertions without
   an id or expiry are refused.
