@@ -18,7 +18,11 @@ import {
 } from '../core/http.js'
 import { linkIdentity, resolveUser } from '../core/resolve-user.js'
 import { assertSessionsAccepted, createSessionCookie } from '../core/session.js'
-import { createTransactionStore, type TransactionStore } from '../core/transaction.js'
+import {
+  createTransactionStore,
+  type Transaction,
+  type TransactionStore,
+} from '../core/transaction.js'
 import type { AuthUser, ExternalIdentity, ProviderInfo, ResolvedUser } from '../core/types.js'
 
 import { readSignedAssertion } from './assertion.js'
@@ -233,7 +237,11 @@ export function createSaml(options: SamlOptions): Saml {
   }
 
   async function fail(
-    ctx: SamlHandlerContext & { request: Request; connectionId?: string },
+    ctx: SamlHandlerContext & {
+      request: Request
+      connectionId?: string
+      transaction?: Transaction
+    },
     code: string,
     cookies: string[],
     error: unknown,
@@ -245,6 +253,7 @@ export function createSaml(options: SamlOptions): Saml {
       code,
       error,
       connectionId: ctx.connectionId,
+      transaction: ctx.transaction,
       cookies,
     })
     if (custom) return custom
@@ -300,15 +309,17 @@ export function createSaml(options: SamlOptions): Saml {
     },
 
     async acs(request, { payload, req, connectionId }) {
-      const ctx = { payload, req, request, connectionId }
       const store = transactions(payload, request)
       const clear = store.clear()
+      const stored = await store.read(request)
+      // A cookie of another connection belongs to another login; only the mismatch matters here.
+      const transaction = stored?.provider === connectionId ? stored : undefined
+      const ctx = { payload, req, request, connectionId, transaction }
       const connection = await getConnection(connectionId, ctx)
       if (!connection)
         return fail(ctx, 'provider_unknown', [clear], new AuthError('provider_unknown'))
 
-      const transaction = await store.read(request)
-      if (transaction && transaction.provider !== connectionId) {
+      if (stored && !transaction) {
         return fail(ctx, 'state_mismatch', [clear], new AuthError('state_mismatch'))
       }
       if (!transaction && !connection.allowIdpInitiated) {

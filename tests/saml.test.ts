@@ -6,6 +6,7 @@ import {
   createSaml,
   parseIdpMetadata,
   type SamlConnection,
+  type SamlErrorContext,
   samlProfile,
 } from '../src/saml/index.js'
 import {
@@ -368,6 +369,32 @@ describe('IdP-initiated login', () => {
       nameId: victim,
     }).xml
     expect(locationOf(await postAcs('unsolicited', takeover))).toBe('/login?error=email_unverified')
+  })
+})
+
+describe('error hook', () => {
+  it('receives the transaction of the failed login', async () => {
+    const seen: SamlErrorContext[] = []
+    const hooked = createSaml({
+      connections,
+      replayCheck: () => true,
+      onError: (ctx) => void seen.push(ctx),
+    })
+    const { cookie } = await startLogin('corp', { next: '/settings' })
+    await hooked.handlers.acs(
+      new Request(ACS, {
+        method: 'POST',
+        headers: { cookie: cookie as string },
+        body: new URLSearchParams({ SAMLResponse: 'bm90LXhtbA' }),
+      }),
+      { payload, connectionId: 'corp' },
+    )
+    expect(seen).toHaveLength(1)
+    expect(seen[0]).toMatchObject({
+      code: 'exchange_failed',
+      connectionId: 'corp',
+      transaction: { provider: 'corp', next: '/settings' },
+    })
   })
 })
 

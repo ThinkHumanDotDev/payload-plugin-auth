@@ -25,6 +25,7 @@ All notable changes to this project are documented here. The format follows
 - A first login that fails halfway no longer leaves a user behind that blocks later logins, and simultaneous first
   logins of one identity end up at the same user.
 - Identities resolve in users collections without an `email` field.
+- SAML: `onError` receives the `transaction`, as documented and as the OAuth plugin does.
 - OpenID Connect: an email from UserInfo is no longer treated as verified because the ID token verified a different
   one.
 - SAML: an assertion that answers a login request is no longer accepted as IdP-initiated when the `InResponseTo` of
