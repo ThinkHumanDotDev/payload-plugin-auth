@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `./admin` entry point with `LoginButtons`, sign-in buttons and error messages for Payload's login page (#22).
 - `./testing` entry point with `startMockIssuer()`, an OpenID Connect provider for integration tests and local
   development (#23).
 - `cloudflareAccess()` preset for Cloudflare Access SaaS applications (#25).

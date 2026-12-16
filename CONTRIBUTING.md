@@ -44,8 +44,8 @@ external services are needed.
 
 - TypeScript strict, ESM only, Node `^22.23.4 || >=24.22.1` (Payload's range). Biome formats and lints (`pnpm lint`, `pnpm lint:fix` for the
   safe fixes); `biome.jsonc` extends the org's shared `@thinkhuman/biome-config`.
-- Entry points, kept independent: `.` (core), `./oauth`, `./saml`, and `./testing`, which the others never
-  import. The SAML entry point must keep
+- Entry points, kept independent: `.` (core), `./oauth`, `./saml`, `./testing` and
+  `./admin` (the only one that may import React). None of the others imports these two. The SAML entry point must keep
   working when `@node-saml/node-saml` is not installed until a handler runs (lazy import).
 - Follow the specifications, not a particular provider: RFC 6749/7636 (OAuth 2.0, PKCE), OpenID Connect
   Core 1.0, SAML 2.0 Web Browser SSO Profile. Provider presets only add endpoints, scopes and profile
