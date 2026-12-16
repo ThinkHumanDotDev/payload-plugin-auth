@@ -14,7 +14,7 @@
 
 - **`@thinkhuman/payload-plugin-auth/oauth`** — OAuth 2.0 and OpenID Connect sign-in: authorization code flow
   with PKCE, discovery, ID-token verification, UserInfo, RP-initiated logout. Presets for GitHub, Google,
-  Microsoft Entra ID, GitLab, Discord, any OIDC issuer and any plain OAuth 2.0 server.
+  Microsoft Entra ID, GitLab, Discord, Cloudflare Access, any OIDC issuer and any plain OAuth 2.0 server.
 - **`@thinkhuman/payload-plugin-auth/saml`** — SAML 2.0 service provider: SP-initiated login (HTTP-Redirect),
   optional IdP-initiated login, HTTP-POST assertion consumer, SP metadata, IdP metadata parsing.
 - **`@thinkhuman/payload-plugin-auth`** (core) — a `linked accounts` collection (`provider + providerAccountId →
@@ -267,6 +267,7 @@ export const GET = (request: Request, { params }) =>
 | `microsoft({ ..., tenant })`          | oidc   | Needs a tenant id (multi-tenant aliases have no stable issuer)                         |
 | `gitlab({ ..., baseUrl? })`           | oidc   | gitlab.com or self-managed                                                             |
 | `discord({ clientId, clientSecret })` | oauth2 | `identify email`                                                                       |
+| `cloudflareAccess({ ..., teamDomain })` | oidc | `teamDomain: 'acme.cloudflareaccess.com'`. Cloudflare documents no `email_verified` claim; without it emails count as unverified, so linking by email needs a `linkByVerifiedEmail` function |
 | `oidc({ id, name, issuer, ... })`     | oidc   | Keycloak, Authentik, Okta, Auth0, Zitadel, Dex, Entra ID, ...                          |
 | `oauth2({ ..., profile })`            | oauth2 | Anything with authorization + token endpoints                                          |
 

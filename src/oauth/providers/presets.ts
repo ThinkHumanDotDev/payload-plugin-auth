@@ -182,6 +182,31 @@ export function gitlab(options: PresetBase & Overrides & { baseUrl?: string }): 
   }
 }
 
+/**
+ * Cloudflare Access as the OpenID Connect provider of a SaaS application. `teamDomain` is the host name
+ * of the Zero Trust team (`acme.cloudflareaccess.com`). Cloudflare documents no `email_verified` claim;
+ * without one the email counts as unverified.
+ */
+export function cloudflareAccess(
+  options: PresetBase & Overrides & { teamDomain: string },
+): OAuthProvider {
+  const { id = 'cloudflare', name = 'Cloudflare Access', teamDomain, ...rest } = options
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(teamDomain)) {
+    throw new Error(
+      'payload-auth: cloudflareAccess() needs teamDomain as a host name, like "acme.cloudflareaccess.com"',
+    )
+  }
+  return {
+    type: 'oidc',
+    id,
+    name,
+    icon: 'cloudflare',
+    issuer: `https://${teamDomain}/cdn-cgi/access/sso/oidc/${rest.clientId}`,
+    scopes: ['openid', 'email', 'profile'],
+    ...rest,
+  }
+}
+
 /** Discord (`identify email` scopes). */
 export function discord(options: PresetBase & Overrides): OAuthProvider {
   const { id = 'discord', name = 'Discord', scopes = ['identify', 'email'], ...rest } = options
