@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  cloudflareAccess,
   discord,
   github,
   gitlab,
@@ -127,6 +128,38 @@ describe('provider presets', () => {
     expect(github({ clientId: 'a', id: 'github-enterprise', name: 'GHE' })).toMatchObject({
       id: 'github-enterprise',
       name: 'GHE',
+    })
+  })
+
+  it('cloudflareAccess builds the issuer from the team domain and client id', () => {
+    const base = { teamDomain: 'acme.cloudflareaccess.com', clientId: 'abc123' }
+    const provider = cloudflareAccess(base)
+    expect(provider).toMatchObject({
+      type: 'oidc',
+      id: 'cloudflare',
+      name: 'Cloudflare Access',
+      icon: 'cloudflare',
+      issuer: 'https://acme.cloudflareaccess.com/cdn-cgi/access/sso/oidc/abc123',
+      scopes: ['openid', 'email', 'profile'],
+    })
+    expect(provider).not.toHaveProperty('teamDomain')
+    expect(
+      cloudflareAccess({ ...base, id: 'staff', name: 'Staff', scopes: ['openid'] }),
+    ).toMatchObject({ id: 'staff', name: 'Staff', scopes: ['openid'] })
+    for (const teamDomain of [
+      'https://acme.cloudflareaccess.com',
+      'acme.example.com/path',
+      'acme',
+      '',
+    ])
+      expect(() => cloudflareAccess({ ...base, teamDomain })).toThrow(/acme\.cloudflareaccess\.com/)
+
+    const claims = { sub: 'u1', email: 'ann@example.com', name: 'Ann Lee' }
+    expect(oidcProfile(context(provider, {}, claims))).toMatchObject({
+      providerAccountId: 'u1',
+      email: 'ann@example.com',
+      emailVerified: false,
+      name: 'Ann Lee',
     })
   })
 

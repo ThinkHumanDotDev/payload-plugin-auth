@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `cloudflareAccess()` preset for Cloudflare Access SaaS applications (#25).
 - README section on keeping public providers from linking into administrator accounts (#26).
 
 ### Changed

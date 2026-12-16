@@ -25,6 +25,7 @@ export {
   providerInfo,
 } from './oauth.js'
 export {
+  cloudflareAccess,
   discord,
   github,
   gitlab,
