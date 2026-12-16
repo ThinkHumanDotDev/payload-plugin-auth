@@ -1,35 +1,8 @@
 import type { Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { resolveUser, type UserResolutionOptions } from '../src/index.js'
 import { oauthPlugin } from '../src/oauth/index.js'
-import { bootPayload, SERVER_URL } from './helpers/payload.js'
-
-/** Logs an identity in the way the handlers do, without the protocol around it. */
-const signIn = (
-  payload: Payload,
-  email: string,
-  {
-    emailVerified = true,
-    provider = 'corp',
-    ...options
-  }: UserResolutionOptions & { emailVerified?: boolean; provider?: string } = {},
-) =>
-  resolveUser({
-    payload,
-    request: new Request(SERVER_URL),
-    usersSlug: 'users',
-    accountsSlug: 'auth-accounts',
-    identity: {
-      provider,
-      providerAccountId: `${provider}-${email}`,
-      email,
-      emailVerified,
-      raw: {},
-    },
-    provider: { id: provider, name: provider, type: 'oidc' },
-    options,
-  })
+import { bootPayload, signIn } from './helpers/payload.js'
 
 const register = (payload: Payload, email: string, data: Record<string, unknown> = {}) =>
   payload.create({

@@ -4,6 +4,8 @@ import path from 'node:path'
 import { sqliteAdapter } from '@payloadcms/db-sqlite'
 import { buildConfig, type CollectionConfig, getPayload, type Payload, type Plugin } from 'payload'
 
+import { resolveUser, type UserResolutionOptions } from '../../src/index.js'
+
 /**
  * Boots a real Payload on a throwaway SQLite database with a minimal `users` collection and the
  * plugins under test. Every suite gets its own file so suites never share state.
@@ -62,3 +64,29 @@ export async function authorizeAt(authorizationUrl: string): Promise<URL> {
   if (res.status !== 302) throw new Error(`authorize responded ${res.status}: ${await res.text()}`)
   return new URL(res.headers.get('location') ?? '')
 }
+
+/** Logs an identity in the way the handlers do, without the protocol around it. */
+export const signIn = (
+  payload: Payload,
+  email: string,
+  {
+    emailVerified = true,
+    provider = 'corp',
+    ...options
+  }: UserResolutionOptions & { emailVerified?: boolean; provider?: string } = {},
+) =>
+  resolveUser({
+    payload,
+    request: new Request(SERVER_URL),
+    usersSlug: 'users',
+    accountsSlug: 'auth-accounts',
+    identity: {
+      provider,
+      providerAccountId: `${provider}-${email}`,
+      email,
+      emailVerified,
+      raw: {},
+    },
+    provider: { id: provider, name: provider, type: 'oidc' },
+    options,
+  })

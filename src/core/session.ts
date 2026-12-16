@@ -5,6 +5,7 @@ import {
   generatePayloadCookie,
 } from 'payload/shared'
 
+import { AuthError } from './errors.js'
 import type { UserId } from './types.js'
 
 /**
@@ -27,6 +28,7 @@ export interface SessionCookie {
 }
 
 type RawUser = TypedUser & {
+  _verified?: boolean | null
   sessions?: { id: string; createdAt: Date | string; expiresAt: Date | string }[]
 }
 
@@ -50,6 +52,7 @@ export interface CreateSessionArgs {
   userId: UserId
 }
 
+/** Throws `AuthError` (`user_unverified`) for users whose sessions Payload would not accept. */
 export async function createSessionCookie({
   payload,
   collectionSlug,
@@ -64,6 +67,7 @@ export async function createSessionCookie({
   const user = await findRawUser(payload, collectionSlug, userId)
   if (!user) throw new Error('User not found')
   user.collection = collectionSlug
+  if (collectionConfig.auth.verify && !user._verified) throw new AuthError('user_unverified')
 
   const req = await createLocalReq({}, payload)
   const { sid } = await addSessionToUser({ collectionConfig, payload, req, user })
