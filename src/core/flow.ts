@@ -18,6 +18,7 @@ import {
 import type {
   AuthUser,
   ExternalIdentity,
+  LinkedAccount,
   ProviderInfo,
   ResolvedUser,
   UserResolutionOptions,
@@ -54,6 +55,7 @@ export interface FlowEndpoint {
 
 /** What `onAuthenticated` gets besides the protocol's own values. */
 export interface AuthenticatedLogin extends FlowContext {
+  account: LinkedAccount
   identity: ExternalIdentity
   user: AuthUser
   created: boolean
@@ -156,7 +158,7 @@ export function createFlow(options: FlowOptions, protocol: FlowProtocol) {
         accountsSlug,
         options: options.users,
       }
-      const { user, created, linked }: ResolvedUser = linkUserId
+      const { user, account, created, linked }: ResolvedUser = linkUserId
         ? await linkIdentity({ ...args, userId: linkUserId })
         : await resolveUser(args)
       const next = safeRedirectPath(transaction?.next, successRedirect)
@@ -166,6 +168,7 @@ export function createFlow(options: FlowOptions, protocol: FlowProtocol) {
         req,
         request,
         identity,
+        account,
         user,
         created,
         linked,

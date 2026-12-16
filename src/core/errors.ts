@@ -31,6 +31,8 @@ export const AUTH_ERROR_CODES = {
   provisioning_disabled: 'No account exists for your identity and automatic signup is disabled.',
   /** Linking: the identity is already attached to a different account. */
   account_in_use: 'This identity is already linked to another account.',
+  /** Not a login failure: `getAccessToken` has no usable token and cannot refresh one. */
+  reauthorization_required: 'Access to this provider has expired. Please sign in with it again.',
   /** Linking was requested without a signed-in session. */
   not_signed_in: 'Sign in first to link another account.',
 } as const

@@ -344,7 +344,7 @@ export function createSaml(options: SamlOptions): Saml {
         return await flow.finishLogin(
           ctx,
           { identity, provider: connectionInfo(connection), transaction, clearCookie: clear },
-          (result) =>
+          ({ account: _account, ...result }) =>
             options.onAuthenticated?.({
               ...result,
               user: result.user as AuthUser,

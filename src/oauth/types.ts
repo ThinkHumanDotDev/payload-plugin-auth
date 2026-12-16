@@ -1,7 +1,12 @@
 import type * as oidc from 'openid-client'
 import type { Payload, PayloadRequest } from 'payload'
 import type { Transaction, TransactionCookieOptions } from '../core/transaction.js'
-import type { ExternalIdentity, ProviderInfo, UserResolutionOptions } from '../core/types.js'
+import type {
+  ExternalIdentity,
+  ProviderInfo,
+  UserId,
+  UserResolutionOptions,
+} from '../core/types.js'
 
 export type OAuthTokens = oidc.TokenEndpointResponse & oidc.TokenEndpointResponseHelpers
 
@@ -116,6 +121,32 @@ export interface OAuthErrorContext {
   cookies: string[]
 }
 
+export interface TokenOptions {
+  /** Ids of the providers whose tokens are stored. */
+  persist: string[]
+  /**
+   * Encryption key material: a long random string. Default: the Payload secret. To rotate it, pass
+   * the new secret first and the old ones after it: all decrypt, the first encrypts.
+   */
+  secret?: string | string[]
+  /**
+   * Runs `refresh` while holding a lock shared by all processes (Redis, a database advisory lock).
+   * Refreshes are always serialised within one process. Across processes, set this for providers that
+   * revoke every token when a refresh token is used twice.
+   */
+  lock?: (key: string, refresh: () => Promise<string>) => Promise<string>
+}
+
+export interface AccessTokenArgs {
+  payload: Payload
+  req?: PayloadRequest
+  /** Passed to the provider resolver. Default: a request to the server URL. */
+  request?: Request
+  userId: UserId
+  /** Provider id. */
+  provider: string
+}
+
 export interface OAuthOptions {
   /** Slug of the auth-enabled collection. Default: `config.admin.user` or `users`. */
   usersSlug?: string
@@ -145,6 +176,11 @@ export interface OAuthOptions {
   secret?: string
   /** Let a signed-in user link another identity with `?link=1`. Default `true`. */
   allowLinking?: boolean
+  /**
+   * Keep the tokens of some providers, encrypted on the linked account, to call their APIs later with
+   * `createOAuth(...).getAccessToken()`. Default: tokens are dropped after the login.
+   */
+  tokens?: TokenOptions
   /** How identities become users. */
   users?: UserResolutionOptions
   /**

@@ -1,4 +1,4 @@
-import type { Access, CollectionConfig, Config, Field } from 'payload'
+import type { Access, CollectionConfig, Config, Field, TextareaField } from 'payload'
 
 export const DEFAULT_ACCOUNTS_SLUG = 'auth-accounts'
 
@@ -13,9 +13,19 @@ export interface LinkedAccountsOptions {
    */
   access?: Partial<CollectionConfig['access']>
   admin?: CollectionConfig['admin']
+  /** Add the field that holds encrypted provider tokens (the OAuth plugin's `tokens` option). */
+  tokens?: boolean
   /** Extra fields (for example a tenant relationship). */
   fields?: Field[]
   hooks?: CollectionConfig['hooks']
+}
+
+/** Ciphertext, and still no API returns its value: users can read their own linked accounts. */
+const tokensField: TextareaField = {
+  name: 'tokens',
+  type: 'textarea',
+  hidden: true,
+  access: { create: () => false, read: () => false, update: () => false },
 }
 
 /** `req.user` belongs to the users collection and the row is theirs. */
@@ -83,6 +93,7 @@ export function linkedAccountsCollection(options: LinkedAccountsOptions): Collec
       },
       { name: 'name', type: 'text' },
       { name: 'lastLoginAt', type: 'date', admin: { readOnly: true } },
+      ...(options.tokens ? [tokensField] : []),
       ...(options.fields ?? []),
     ],
     timestamps: true,
@@ -103,6 +114,14 @@ export function ensureLinkedAccountsCollection(
     config.collections.push(linkedAccountsCollection({ ...options, slug }))
   }
   return slug
+}
+
+/** Adds the tokens field to the accounts collection, whoever registered it. */
+export function ensureTokensField(config: Config, slug: string): void {
+  const collection = config.collections?.find((candidate) => candidate.slug === slug)
+  if (!collection) throw new Error(`payload-auth: accounts collection "${slug}" not found`)
+  if (!collection.fields.some((field) => 'name' in field && field.name === tokensField.name))
+    collection.fields = [...collection.fields, tokensField]
 }
 
 /** Slug of the collection the admin panel authenticates against, or `users`. */

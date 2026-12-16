@@ -36,6 +36,7 @@ export {
   oidcProfile,
 } from './providers/index.js'
 export type {
+  AccessTokenArgs,
   AuthenticatedContext,
   ClientAuthMethod,
   OAuthErrorContext,
@@ -47,4 +48,5 @@ export type {
   ProfileContext,
   ProfileResult,
   ProviderContext,
+  TokenOptions,
 } from './types.js'

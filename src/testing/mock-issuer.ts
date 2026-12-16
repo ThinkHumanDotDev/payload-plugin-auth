@@ -6,8 +6,8 @@ import { exportJWK, generateKeyPair, type JWK, SignJWT } from 'jose'
 
 /**
  * Minimal in-process OpenID Connect provider: discovery document, JWKS, `/authorize` (redirects
- * straight back with a code), `/token` (PKCE S256 + client secret), `/userinfo` and a plain `/me`
- * resource. Just enough of the spec for openid-client to accept it; not a real IdP.
+ * straight back with a code), `/token` (PKCE S256 + client secret, rotating refresh tokens),
+ * `/userinfo` and a plain `/me` resource. Just enough of the spec for openid-client to accept it; not a real IdP.
  */
 
 const ACCESS_TOKEN_SECONDS = 300
@@ -85,6 +85,7 @@ export async function startMockIssuer(options: MockIssuerOptions = {}): Promise<
   let currentUser: MockUser = options.user ?? { sub: 'nobody' }
   let tokenRequests = 0
   let lastAuthorize: URLSearchParams | undefined
+  const refreshTokens = new Map<string, MockUser>()
   const codes = new Map<string, PendingCode>()
   const accessTokens = new Map<string, { user: MockUser; expiresAt: number }>()
   let issuer = ''
@@ -155,6 +156,27 @@ export async function startMockIssuer(options: MockIssuerOptions = {}): Promise<
           if (id !== clientId || secret !== clientSecret) {
             return json(res, 401, { error: 'invalid_client' })
           }
+          const now = Math.floor(Date.now() / 1000)
+          const issueTokens = (user: MockUser): Record<string, unknown> => {
+            const accessToken = crypto.randomBytes(16).toString('hex')
+            const refreshToken = crypto.randomBytes(16).toString('hex')
+            accessTokens.set(accessToken, { user, expiresAt: now + ACCESS_TOKEN_SECONDS })
+            refreshTokens.set(refreshToken, user)
+            return {
+              access_token: accessToken,
+              refresh_token: refreshToken,
+              token_type: 'Bearer',
+              expires_in: ACCESS_TOKEN_SECONDS,
+            }
+          }
+          if (params.get('grant_type') === 'refresh_token') {
+            const spent = params.get('refresh_token') ?? ''
+            const user = refreshTokens.get(spent)
+            refreshTokens.delete(spent)
+            return user
+              ? json(res, 200, issueTokens(user))
+              : json(res, 400, { error: 'invalid_grant' })
+          }
           if (params.get('grant_type') !== 'authorization_code') {
             return json(res, 400, { error: 'unsupported_grant_type' })
           }
@@ -167,19 +189,8 @@ export async function startMockIssuer(options: MockIssuerOptions = {}): Promise<
           if (pending.codeChallenge && (!verifier || s256(verifier) !== pending.codeChallenge)) {
             return json(res, 400, { error: 'invalid_grant', error_description: 'bad PKCE' })
           }
-          const now = Math.floor(Date.now() / 1000)
-          const accessToken = crypto.randomBytes(16).toString('hex')
-          accessTokens.set(accessToken, {
-            user: pending.user,
-            expiresAt: now + ACCESS_TOKEN_SECONDS,
-          })
-          const scope = params.get('scope') ?? 'openid email profile'
-          const body: Record<string, unknown> = {
-            access_token: accessToken,
-            token_type: 'Bearer',
-            expires_in: ACCESS_TOKEN_SECONDS,
-            scope,
-          }
+          const body = issueTokens(pending.user)
+          body.scope = params.get('scope') ?? 'openid email profile'
           // Plain OAuth clients (no `openid` in the original request) get no ID token.
           if (pending.nonce !== undefined || lastAuthorize?.get('scope')?.includes('openid')) {
             body.id_token = await new SignJWT({

@@ -1,6 +1,6 @@
 import * as oidc from 'openid-client'
 import type { Payload, PayloadRequest, Plugin } from 'payload'
-
+import { ensureTokensField } from '../core/accounts.js'
 import { AuthError, isAuthError } from '../core/errors.js'
 import { createFlow } from '../core/flow.js'
 import { errorRedirectUrl, json, readJsonBody, redirect, wantsJson } from '../core/http.js'
@@ -11,7 +11,9 @@ import type { AuthUser, ExternalIdentity, ProviderInfo } from '../core/types.js'
 
 import { assertProvider, defaultScopes, getConfiguration, resetConfiguration } from './client.js'
 import { oidcProfile } from './providers/presets.js'
+import { createTokenStore } from './tokens.js'
 import type {
+  AccessTokenArgs,
   OAuthOptions,
   OAuthProvider,
   OAuthProviderResolver,
@@ -47,6 +49,12 @@ export interface OAuth {
   handlers: OAuthHandlers
   getProvider(id: string, ctx: ProviderContext): Promise<OAuthProvider | null>
   listProviders(ctx: ProviderContext): Promise<ProviderInfo[]>
+  /**
+   * A valid access token of a user at a provider listed in `tokens.persist`, refreshed first when it
+   * has expired. Throws `AuthError` (`reauthorization_required`) when the user has to sign in with the
+   * provider again, and a plain `Error` for failures worth retrying.
+   */
+  getAccessToken(args: AccessTokenArgs): Promise<string>
   /** The redirect URI to register at the provider. */
   redirectUri(provider: OAuthProvider, ctx: ProviderContext): string
   /** Slugs in use (known once the plugin ran or from the options). */
@@ -77,6 +85,8 @@ export function createOAuth(options: OAuthOptions): OAuth {
     defaultBasePath: '/oauth',
     hostIssuesSessions: Boolean(options.onAuthenticated),
   })
+
+  const tokenStore = options.tokens && createTokenStore(options.tokens)
 
   if (Array.isArray(options.providers)) {
     const ids = new Set<string>()
@@ -306,13 +316,16 @@ export function createOAuth(options: OAuthOptions): OAuth {
         return await flow.finishLogin(
           ctx,
           { identity, provider: providerInfo(provider), transaction, clearCookie: clear },
-          (result) =>
-            options.onAuthenticated?.({
+          async ({ account, ...result }) => {
+            if (tokenStore?.persists(provider))
+              await tokenStore.save({ ...ctx, accountsSlug: flow.accountsSlug }, account, tokens)
+            return options.onAuthenticated?.({
               ...result,
               user: result.user as AuthUser,
               provider,
               tokens,
-            }),
+            })
+          },
         )
       } catch (error) {
         if (isAuthError(error)) {
@@ -382,7 +395,7 @@ export function createOAuth(options: OAuthOptions): OAuth {
     },
   }
 
-  const plugin = flow.plugin([
+  const flowPlugin = flow.plugin([
     { path: '/providers', method: 'get', handler: handlers.providers },
     {
       path: '/:provider/login',
@@ -401,9 +414,26 @@ export function createOAuth(options: OAuthOptions): OAuth {
     },
   ])
 
+  const plugin: Plugin = async (incoming) => {
+    const config = await flowPlugin(incoming)
+    if (tokenStore) ensureTokensField(config, flow.accountsSlug)
+    return config
+  }
+
+  async function getAccessToken(args: AccessTokenArgs): Promise<string> {
+    const { payload, req, userId } = args
+    const request = args.request ?? new Request(payload.config.serverURL || 'http://localhost')
+    const provider = await getProvider(args.provider, { payload, req, request })
+    if (!provider || !tokenStore?.persists(provider))
+      throw new Error(`payload-auth: no tokens are persisted for provider "${args.provider}"`)
+    const ctx = { payload, req, accountsSlug: flow.accountsSlug }
+    return tokenStore.accessToken(ctx, userId, provider)
+  }
+
   return {
     plugin,
     handlers,
+    getAccessToken,
     getProvider,
     listProviders,
     redirectUri,
