@@ -5,6 +5,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- README section on keeping public providers from linking into administrator accounts (#26).
+
 ### Changed
 
 - **Breaking:** an identity links to an existing user by email only when that user's own email is verified

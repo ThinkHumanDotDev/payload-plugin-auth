@@ -121,8 +121,9 @@ Failures redirect to `errorRedirect` (default `/login`) with `?error=<code>`; se
 
    Collections without `auth.verify` cannot tell, so they never link by email unless you set
    `linkByVerifiedEmail: true`. Do that only when nobody can register an address they do not own, for
-   example when administrators create every user. A function replaces both checks. Signed-in users can
-   always link explicitly, see below.
+   example when administrators create every user. A function replaces both checks, see
+   [Protecting administrator accounts](#protecting-administrator-accounts). Signed-in users can always
+   link explicitly, see below.
 3. Otherwise, when `autoProvision` allows it, a new user is created (`email`, `name`, a random password)
    plus whatever `mapNewUser` returns, and the account is linked. With `auth.verify`, the user starts
    verified when the provider verified the email. Otherwise Payload sends its verification email and
@@ -161,6 +162,32 @@ Signed-in users can **link** another identity: send them to `/oauth/:provider/lo
 The callback attaches the identity to their account (refusing identities that belong to someone else with
 `account_in_use`) and redirects without issuing a new session. Use `listAccounts` / `unlinkAccount` from the
 core to build the settings UI; decide yourself whether the last sign-in method may be removed.
+
+### Protecting administrator accounts
+
+Linking by email trusts every provider equally. When a public provider (Discord, GitHub) sits next to a
+company identity provider, whoever controls an administrator's address at the public one can sign in as that
+administrator. Refuse it with a function:
+
+```ts
+linkByVerifiedEmail: ({ identity, user }) => {
+  const { role, _verified } = user as User // your generated Payload type
+  if (identity.provider === 'discord' && role === 'admin') return false
+  // A function replaces the default checks, so it has to repeat them.
+  return identity.emailVerified && _verified === true
+},
+```
+
+- **The function replaces the default checks**, it does not add to them. One that looks only at the role links
+  unverified emails for everyone else. Leave out `_verified` only when the collection has no `auth.verify`
+  _and_ nobody can register an address they do not own.
+- Returning `false` ends the login with `email_unverified`. No second account is created, because emails are
+  unique in the users collection.
+- An administrator can still link such a provider on purpose: sign in another way, then open
+  `/oauth/:provider/login?link=1`. That flow does not compare emails.
+- `findUser` runs before this check and links whatever user it returns, so it needs the same care.
+- Linked accounts are matched first. A guard added later does not undo existing links; delete those rows from
+  the linked-accounts collection.
 
 ### Single sign-on only
 
