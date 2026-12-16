@@ -118,7 +118,7 @@ async function loginVia(
 beforeAll(async () => {
   saml = createSaml({
     connections,
-    users: { mapNewUser: () => ({ roles: ['member'] }) },
+    users: { linkByVerifiedEmail: true, mapNewUser: () => ({ roles: ['member'] }) },
     replayCheck: (assertionId) => {
       if (seenAssertions.has(assertionId)) return false
       seenAssertions.add(assertionId)

@@ -23,7 +23,7 @@ export const Users: CollectionConfig = {
 export async function bootPayload(
   name: string,
   plugins: Plugin[],
-  extraCollections: CollectionConfig[] = [],
+  users: Partial<CollectionConfig> = {},
 ): Promise<Payload> {
   const dir = path.resolve('tests/.data')
   mkdirSync(dir, { recursive: true })
@@ -33,13 +33,13 @@ export async function bootPayload(
   const config = await buildConfig({
     secret: TEST_SECRET,
     serverURL: SERVER_URL,
-    collections: [Users, ...extraCollections],
+    collections: [{ ...Users, ...users }],
     plugins,
     db: sqliteAdapter({ client: { url: `file:${file}` }, push: true }),
     logger: { options: { level: 'silent' } },
     telemetry: false,
   })
-  return getPayload({ config })
+  return getPayload({ config, key: name })
 }
 
 /** What `payload.auth` makes of a `Set-Cookie` value; mimics a browser (Origin header for CSRF). */

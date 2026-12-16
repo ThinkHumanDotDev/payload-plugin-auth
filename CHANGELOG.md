@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org).
 
+## [Unreleased]
+
+### Changed
+
+- **Breaking:** an identity links to an existing user by email only when that user's own email is verified
+  (`auth.verify`). Collections without `auth.verify` need `linkByVerifiedEmail: true` to link by email. Refused
+  logins end with the new code `link_required`.
+
 ## [0.2.0] - 2026-11-01
 
 ### Changed
