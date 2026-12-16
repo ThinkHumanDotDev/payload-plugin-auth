@@ -154,4 +154,23 @@ describe('provider presets', () => {
     })
     expect(() => oidcProfile(context(provider, {}, { email: 'x' }))).toThrow(/sub/)
   })
+
+  it('oidcProfile takes email_verified only from the source of the email', () => {
+    const verified = (claims: Record<string, unknown>, userinfo?: Record<string, unknown>) => {
+      const ctx = context(google({ clientId: 'a' }), {}, { sub: 's', ...claims })
+      const { email, emailVerified } = oidcProfile({ ...ctx, userinfo })
+      return [email, emailVerified]
+    }
+    const token = { email: 'a@example.com', email_verified: true }
+    expect(verified(token)).toEqual(['a@example.com', true])
+    expect(verified(token, { name: 'Ann' })).toEqual(['a@example.com', true])
+    expect(verified(token, { email: 'a@example.com' })).toEqual(['a@example.com', true])
+    expect(verified(token, { email: 'b@example.com' })).toEqual(['b@example.com', false])
+    expect(verified(token, { ...token, email_verified: false })).toEqual(['a@example.com', false])
+    expect(verified({ email: 'a@example.com' }, { email_verified: true })).toEqual([
+      'a@example.com',
+      false,
+    ])
+    expect(verified({ email_verified: true })).toEqual([undefined, false])
+  })
 })

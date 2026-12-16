@@ -17,6 +17,24 @@ interface PresetBase {
 const str = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined)
 
 /**
+ * The email and whether the provider verified that very address. `email_verified` speaks only for the
+ * `email` next to it, so a UserInfo address never borrows the flag of a different one in the ID token.
+ */
+function verifiedEmail({
+  claims = {},
+  userinfo = {},
+}: ProfileContext): Pick<ProfileResult, 'email' | 'emailVerified'> {
+  const email = str(userinfo.email) ?? str(claims.email)
+  const vouches = (source: Record<string, unknown>) =>
+    source.email === email && source.email_verified === true
+  const denies = userinfo.email === email && userinfo.email_verified === false
+  return {
+    email,
+    emailVerified: email !== undefined && !denies && [userinfo, claims].some(vouches),
+  }
+}
+
+/**
  * Standard OpenID Connect claims → identity. Used by every OIDC provider unless it overrides
  * `profile`. UserInfo (when fetched) wins over ID-token claims.
  */
@@ -29,8 +47,7 @@ export function oidcProfile(ctx: ProfileContext): ProfileResult {
   const composed = [given, family].filter(Boolean).join(' ')
   return {
     providerAccountId: sub,
-    email: str(claims.email),
-    emailVerified: claims.email_verified === true,
+    ...verifiedEmail(ctx),
     name:
       str(claims.name)?.trim() ||
       composed ||
