@@ -6,7 +6,7 @@ import { EncryptJWT, jwtDecrypt } from 'jose'
  * Short-lived encrypted tokens for state that must survive a round trip through the browser
  * (the OAuth PKCE verifier + state + nonce, a SAML request id, the post-login path). A JWE
  * (`dir` + `A256GCM`) keyed from the application secret: the browser can read or forge nothing,
- * and the server stays stateless.
+ * and the server stays stateless. Without a lifetime, the same token protects values at rest.
  */
 
 /** 256-bit key derived from `secret`, scoped to `purpose` so tokens of one kind never open another. */
@@ -15,7 +15,8 @@ export function deriveKey(secret: string, purpose: string): Uint8Array {
 }
 
 export interface SealOptions {
-  ttlSeconds: number
+  /** Default: the token never expires. */
+  ttlSeconds?: number
   /** Overridable clock for tests. */
   now?: number
 }
@@ -24,15 +25,15 @@ export async function seal(
   payload: Record<string, unknown>,
   secret: string,
   purpose: string,
-  { ttlSeconds, now = Date.now() }: SealOptions,
+  { ttlSeconds, now = Date.now() }: SealOptions = {},
 ): Promise<string> {
   const issuedAt = Math.floor(now / 1000)
-  return new EncryptJWT(payload)
+  const token = new EncryptJWT(payload)
     .setProtectedHeader({ alg: 'dir', enc: 'A256GCM' })
     .setSubject(purpose)
     .setIssuedAt(issuedAt)
-    .setExpirationTime(issuedAt + ttlSeconds)
-    .encrypt(deriveKey(secret, purpose))
+  if (ttlSeconds !== undefined) token.setExpirationTime(issuedAt + ttlSeconds)
+  return token.encrypt(deriveKey(secret, purpose))
 }
 
 /** Decrypts a sealed token; `null` when it is missing, forged, expired, of another purpose or malformed. */

@@ -267,11 +267,12 @@ start. The exception is a host that issues its own session in `onAuthenticated` 
 | `cookie`                | `{ name: 'payload-auth-tx', path: '/', ttlSeconds: 600 }` | Transaction cookie; `secure` defaults to `true` on https                                                                                                                 |
 | `secret`                | Payload secret                                            | Key for the transaction cookie                                                                                                                                           |
 | `allowLinking`          | `true`                                                    | Whether `?link=1` is honoured                                                                                                                                            |
+| `tokens`                | —                                                         | Keep provider tokens, see [Provider tokens](#provider-tokens)                                                                                                            |
 | `users`                 | `{}`                                                      | Resolution hooks, see above                                                                                                                                              |
 | `onAuthenticated`       | —                                                         | `(ctx) => Response \| void` before the session is issued                                                                                                                 |
 | `onError`               | —                                                         | `(ctx) => Response \| void` instead of the error redirect; `ctx.transaction` is set when the cookie was readable (linking: `transaction.linkUserId`, `transaction.next`) |
 
-`createOAuth` returns `{ plugin, handlers, getProvider, listProviders, redirectUri }`. `handlers.login`,
+`createOAuth` returns `{ plugin, handlers, getProvider, listProviders, redirectUri, getAccessToken }`. `handlers.login`,
 `callback`, `providers` and `logout` take `(request, { payload, req?, providerId })` and return a `Response`,
 so you can mount them under your own routes with your own rate limiting:
 
@@ -314,6 +315,36 @@ export const GET = (request: Request, { params }) =>
 | `oauth2({ ..., profile })`            | oauth2 | Anything with authorization + token endpoints                                          |
 
 Every preset accepts `id` and `name` overrides so the same provider can be registered twice.
+
+### Provider tokens
+
+Tokens are dropped after the login unless you opt in per provider. Then you can call the provider's API on the
+user's behalf later:
+
+```ts
+export const oauth = createOAuth({
+  providers: [discord({ clientId, clientSecret, scopes: ['identify', 'email', 'guilds'] })],
+  tokens: { persist: ['discord'], secret: process.env.TOKEN_ENCRYPTION_KEY },
+})
+
+const token = await oauth.getAccessToken({ payload, userId: user.id, provider: 'discord' })
+```
+
+- The access token, refresh token, expiry and scope are stored on the linked account in one field, encrypted
+  with `A256GCM`. No API returns its value (GraphQL lists the field, always `null`). It is a new column, so
+  SQL databases need a migration.
+- `secret` is the Payload secret by default. To rotate it, pass `[newSecret, oldSecret]` and drop the old one
+  when every user has signed in or refreshed since. Tokens that no longer decrypt count as missing.
+- `getAccessToken` refreshes an expired token and stores the rotated refresh token. It throws an `AuthError`
+  with `reauthorization_required` when there is no usable token or the provider rejects the refresh (which also
+  clears the stored tokens): send the user through the provider's login again. Any other error is temporary or a
+  configuration problem, and keeps the tokens.
+- Simultaneous calls in one process share one refresh. With several processes, pass
+  `lock: (key, refresh) => …` to hold a shared lock around `refresh()`. Without it, a process that loses the
+  race uses the winner's tokens, but some providers revoke all tokens when a refresh token is used twice.
+- Some providers return a refresh token only on request (Google: `access_type: 'offline'` in
+  `authorizationParams`; many others: the `offline_access` scope).
+- Unlinking an account deletes its tokens. They are not revoked at the provider.
 
 ### Database-backed providers (multi-tenant)
 
@@ -463,6 +494,7 @@ client sent, and `close()` stops the server.
 | `account_locked`        | Payload locked the user after failed password logins               |
 | `login_refused`         | A `beforeLogin` hook of the users collection threw                 |
 | `provisioning_disabled` | No matching user and `autoProvision` is off                        |
+| `reauthorization_required` | `getAccessToken` only: sign in with the provider again            |
 | `account_in_use`        | Linking: identity belongs to another user                          |
 | `not_signed_in`         | Linking requested without a session                                |
 

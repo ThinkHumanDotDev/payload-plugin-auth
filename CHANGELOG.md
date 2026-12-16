@@ -7,6 +7,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `tokens` option of the OAuth plugin: keeps provider tokens encrypted on linked accounts, and `getAccessToken()`
+  returns a valid one, refreshing it when needed (#24). Off by default; turning it on adds a field to the
+  linked-accounts collection.
 - `./admin` entry point with `LoginButtons`, sign-in buttons and error messages for Payload's login page (#22).
 - `./testing` entry point with `startMockIssuer()`, an OpenID Connect provider for integration tests and local
   development (#23).
