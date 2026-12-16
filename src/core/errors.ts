@@ -23,6 +23,10 @@ export const AUTH_ERROR_CODES = {
     'An account with your email already exists. Sign in to it another way, then link this sign-in method.',
   /** The users collection has `auth.verify` and this user has not confirmed their email yet. */
   user_unverified: 'Confirm your email address first, using the link we sent you.',
+  /** Too many failed password logins: Payload has locked the user until `lockTime` passes. */
+  account_locked: 'This account is locked after too many failed sign-in attempts. Try again later.',
+  /** A `beforeLogin` hook of the users collection refused the user. */
+  login_refused: 'This account is not allowed to sign in.',
   /** No matching account and provisioning is off. */
   provisioning_disabled: 'No account exists for your identity and automatic signup is disabled.',
   /** Linking: the identity is already attached to a different account. */

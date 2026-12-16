@@ -407,6 +407,8 @@ export function createSaml(options: SamlOptions): Saml {
         if (transaction?.linkUserId) return redirect(next, [clear], 303)
         const session = await createSessionCookie({
           payload,
+          req,
+          request,
           collectionSlug: usersSlug,
           userId: resolved.user.id,
         })
