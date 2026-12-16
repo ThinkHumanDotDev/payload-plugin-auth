@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `./testing` entry point with `startMockIssuer()`, an OpenID Connect provider for integration tests and local
+  development (#23).
 - `cloudflareAccess()` preset for Cloudflare Access SaaS applications (#25).
 - README section on keeping public providers from linking into administrator accounts (#26).
 

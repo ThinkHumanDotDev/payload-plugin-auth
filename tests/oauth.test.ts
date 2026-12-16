@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import { AuthError, listAccounts } from '../src/index.js'
 import { createOAuth, type OAuthProvider, oauth2, oidc } from '../src/oauth/index.js'
-import { type MockIssuer, startMockIssuer } from './helpers/mock-issuer.js'
+import { type MockIssuer, startMockIssuer } from '../src/testing/index.js'
 import {
   authenticate,
   authorizeAt,
