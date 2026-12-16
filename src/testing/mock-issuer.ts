@@ -5,10 +5,12 @@ import type { AddressInfo } from 'node:net'
 import { exportJWK, generateKeyPair, type JWK, SignJWT } from 'jose'
 
 /**
- * Minimal in-process OpenID Connect provider for tests: discovery document, JWKS, `/authorize`
- * (redirects straight back with a code), `/token` (PKCE S256 + client secret), `/userinfo` and a
- * plain `/me` resource. Just enough of the spec for openid-client to accept it; not a real IdP.
+ * Minimal in-process OpenID Connect provider: discovery document, JWKS, `/authorize` (redirects
+ * straight back with a code), `/token` (PKCE S256 + client secret), `/userinfo` and a plain `/me`
+ * resource. Just enough of the spec for openid-client to accept it; not a real IdP.
  */
+
+const ACCESS_TOKEN_SECONDS = 300
 
 export interface MockUser {
   sub: string
@@ -19,6 +21,22 @@ export interface MockUser {
   family_name?: string
   preferred_username?: string
   picture?: string
+}
+
+export interface MockIssuerOptions {
+  /** Default: a free port. */
+  port?: number
+  /** Default `test-client`. */
+  clientId?: string
+  /** Default: random. */
+  clientSecret?: string
+  /**
+   * The only redirect URI `/authorize` accepts. Default: any. Set it for local development, where
+   * any page open in the browser could otherwise have a code sent to itself.
+   */
+  redirectUri?: string
+  /** Who signs in until `setUser()` says otherwise. */
+  user?: MockUser
 }
 
 export interface MockIssuer {
@@ -55,17 +73,20 @@ const readBody = (req: http.IncomingMessage) =>
 
 const s256 = (verifier: string) => crypto.createHash('sha256').update(verifier).digest('base64url')
 
-export async function startMockIssuer(): Promise<MockIssuer> {
-  const clientId = 'test-client'
-  const clientSecret = crypto.randomBytes(16).toString('hex')
+/** Starts the provider on `127.0.0.1`. */
+export async function startMockIssuer(options: MockIssuerOptions = {}): Promise<MockIssuer> {
+  const clientId = options.clientId ?? 'test-client'
+  const clientSecret = options.clientSecret ?? crypto.randomBytes(16).toString('hex')
   const { publicKey, privateKey } = await generateKeyPair('RS256')
-  const jwk: JWK = { ...(await exportJWK(publicKey)), kid: 'test-key', alg: 'RS256', use: 'sig' }
+  // A new id per start: an application that outlives the issuer then refetches the keys.
+  const kid = crypto.randomUUID()
+  const jwk: JWK = { ...(await exportJWK(publicKey)), kid, alg: 'RS256', use: 'sig' }
 
-  let currentUser: MockUser = { sub: 'nobody' }
+  let currentUser: MockUser = options.user ?? { sub: 'nobody' }
   let tokenRequests = 0
   let lastAuthorize: URLSearchParams | undefined
   const codes = new Map<string, PendingCode>()
-  const accessTokens = new Map<string, MockUser>()
+  const accessTokens = new Map<string, { user: MockUser; expiresAt: number }>()
   let issuer = ''
 
   const server = http.createServer(async (req, res) => {
@@ -100,6 +121,7 @@ export async function startMockIssuer(): Promise<MockIssuer> {
           if (
             q.get('client_id') !== clientId ||
             !redirectUri ||
+            (options.redirectUri !== undefined && redirectUri !== options.redirectUri) ||
             q.get('response_type') !== 'code'
           ) {
             return json(res, 400, { error: 'invalid_request' })
@@ -147,12 +169,15 @@ export async function startMockIssuer(): Promise<MockIssuer> {
           }
           const now = Math.floor(Date.now() / 1000)
           const accessToken = crypto.randomBytes(16).toString('hex')
-          accessTokens.set(accessToken, pending.user)
+          accessTokens.set(accessToken, {
+            user: pending.user,
+            expiresAt: now + ACCESS_TOKEN_SECONDS,
+          })
           const scope = params.get('scope') ?? 'openid email profile'
           const body: Record<string, unknown> = {
             access_token: accessToken,
             token_type: 'Bearer',
-            expires_in: 300,
+            expires_in: ACCESS_TOKEN_SECONDS,
             scope,
           }
           // Plain OAuth clients (no `openid` in the original request) get no ID token.
@@ -161,7 +186,7 @@ export async function startMockIssuer(): Promise<MockIssuer> {
               ...pending.user,
               ...(pending.nonce ? { nonce: pending.nonce } : {}),
             })
-              .setProtectedHeader({ alg: 'RS256', kid: 'test-key' })
+              .setProtectedHeader({ alg: 'RS256', kid })
               .setIssuer(issuer)
               .setAudience(clientId)
               .setSubject(pending.user.sub)
@@ -175,12 +200,12 @@ export async function startMockIssuer(): Promise<MockIssuer> {
         case '/userinfo':
         case '/me': {
           const token = req.headers.authorization?.replace(/^Bearer\s+/i, '')
-          const user = token ? accessTokens.get(token) : undefined
-          if (!user) {
+          const grant = token ? accessTokens.get(token) : undefined
+          if (!grant || grant.expiresAt <= Date.now() / 1000) {
             res.writeHead(401, { 'www-authenticate': 'Bearer error="invalid_token"' })
             return res.end()
           }
-          return json(res, 200, user)
+          return json(res, 200, grant.user)
         }
 
         default:
@@ -191,7 +216,10 @@ export async function startMockIssuer(): Promise<MockIssuer> {
     }
   })
 
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(options.port ?? 0, '127.0.0.1', resolve)
+  })
   issuer = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
 
   return {

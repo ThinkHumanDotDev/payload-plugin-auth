@@ -382,6 +382,30 @@ The accounts collection (`auth-accounts`) has `user`, `provider`, `providerAccou
 `lastLoginAt` and a unique index on `(provider, providerAccountId)`. Default access: users read and delete
 (unlink) their own rows; nothing is writable through the API.
 
+## Testing and local development
+
+`@thinkhuman/payload-plugin-auth/testing` has a small OpenID Connect provider for integration tests of your
+hooks, and for signing in locally without production credentials. **It signs in whoever asks: use it for tests
+and local development only.** It listens on `127.0.0.1`.
+
+```ts
+import { startMockIssuer } from '@thinkhuman/payload-plugin-auth/testing'
+
+const issuer = await startMockIssuer({
+  port: 4444,
+  clientId: 'dev',
+  clientSecret: 'dev-secret',
+  redirectUri: 'http://localhost:3000/api/users/oauth/oidc/callback',
+  user: { sub: 'dev-owner', email: 'owner@example.com', email_verified: true },
+})
+// oidc({ issuer: 'http://127.0.0.1:4444', clientId: 'dev', clientSecret: 'dev-secret' })
+```
+
+Every option is optional: without them the port and secret are random and any redirect URI is accepted. Set
+`redirectUri` for local development, or any page open in your browser can have a code sent to itself. In
+tests, `setUser()` changes who signs in next, `tokenRequests()` and `lastAuthorizeQuery()` show what the
+client sent, and `close()` stops the server.
+
 ## Error codes
 
 | Code                    | Meaning                                                            |
