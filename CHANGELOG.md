@@ -10,6 +10,9 @@ All notable changes to this project are documented here. The format follows
 - **Breaking:** an identity links to an existing user by email only when that user's own email is verified
   (`auth.verify`). Collections without `auth.verify` need `linkByVerifiedEmail: true` to link by email. Refused
   logins end with the new code `link_required`.
+- **Breaking:** the plugins refuse to start when the users collection sets `auth.disableLocalStrategy` and
+  `onAuthenticated` is not set. Current Payload versions reject the sessions of such collections, so logins ended
+  signed out. The README shows how to turn password login off instead.
 - **Breaking:** SAML connections with `allowIdpInitiated` need the `replayCheck` option.
 
 ### Fixed
@@ -21,6 +24,7 @@ All notable changes to this project are documented here. The format follows
   locked by `maxLoginAttempts` are refused. New codes: `login_refused` and `account_locked`.
 - A first login that fails halfway no longer leaves a user behind that blocks later logins, and simultaneous first
   logins of one identity end up at the same user.
+- Identities resolve in users collections without an `email` field.
 - OpenID Connect: an email from UserInfo is no longer treated as verified because the ID token verified a different
   one.
 - SAML: an assertion that answers a login request is no longer accepted as IdP-initiated when the `InResponseTo` of

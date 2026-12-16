@@ -18,6 +18,7 @@ import {
 } from '../core/http.js'
 import { linkIdentity, listAccounts, resolveUser } from '../core/resolve-user.js'
 import {
+  assertSessionsAccepted,
   createSessionCookie,
   expiredSessionCookie,
   revokeSession,
@@ -485,6 +486,7 @@ export function createOAuth(options: OAuthOptions): OAuth {
       if (!users) throw new Error(`payload-auth: users collection "${usersSlug}" not found`)
       if (!users.auth)
         throw new Error(`payload-auth: collection "${usersSlug}" is not auth-enabled`)
+      assertSessionsAccepted(users, Boolean(options.onAuthenticated))
       const param = (req: PayloadRequest, name: string) => String(req.routeParams?.[name] ?? '')
       // `PayloadRequest` is typed as a partial `Request`; at runtime it is the Fetch request itself.
       const asRequest = (req: PayloadRequest) => req as unknown as Request
